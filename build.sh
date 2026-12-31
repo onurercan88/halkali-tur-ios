@@ -105,7 +105,7 @@ PLIST
 }
 
 simulate() {
-  if [[ ! "$PARTS" =~ ^(drive|touch|test|\ )+$ ]]; then echo "error: the parts are drive, touch and test"; exit 1; fi
+  if [[ ! "$PARTS" =~ ^(drive|touch|test|states|\ )+$ ]]; then echo "error: the parts are drive, touch, test and states"; exit 1; fi
   xcodebuild -version
   executable
   run compile xcodebuild build -project project/Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release \
@@ -128,7 +128,9 @@ play() {
   case "$part" in
     drive) arguments="-htBenchmark 60 -htShots" ;;
     touch) arguments="-htBenchmark 10 -htTouch -htShots" ;;
-    test) arguments="-htBenchmark 10 -htDeviceTest -htShots" ;;
+    # Twice, because an old game that stays in memory shows only when the test starts the next one.
+    test) arguments="-htBenchmark 10 -htDeviceTest 2 -htShots" ;;
+    states) arguments="-htBenchmark 10 -htStates" ;;
   esac
   mkdir -p "$to"
   # The game never sees arguments given to "launch", so they go in its environment.
