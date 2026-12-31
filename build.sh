@@ -124,7 +124,7 @@ simulate() {
 
 # One start of the game, until it ends by itself or time is up. Uses the variables of simulate.
 play() {
-  local part="$1" second=0 to="logs/$1" pid arguments folder said picture
+  local part="$1" start=$SECONDS second=0 next=0 to="logs/$1" pid arguments folder said picture
   case "$part" in
     drive) arguments="-htBenchmark 60 -htShots" ;;
     touch) arguments="-htBenchmark 10 -htTouch -htShots" ;;
@@ -134,12 +134,13 @@ play() {
   # The game never sees arguments given to "launch", so they go in its environment.
   SIMCTL_CHILD_HT_ARGS="$arguments" xcrun simctl launch --console-pty "$phone" "$id" > "$to/console.txt" 2>&1 &
   pid=$!
-  while [ $second -lt 900 ] && kill -0 $pid 2>/dev/null; do
+  while [ $second -lt 1500 ] && kill -0 $pid 2>/dev/null; do
     # What the phone itself shows, with its notch: the first seconds, then now and then.
-    if [ $second -lt 16 ] || [ $((second % 20)) -eq 0 ]; then
+    if [ $second -ge $next ]; then
       xcrun simctl io "$phone" screenshot --type=jpeg --mask=black "$to/phone_$(printf %03d $second).jpg" >/dev/null 2>&1 || true
+      next=$((second < 20 ? second + 2 : second + 20))
     fi
-    sleep 2; second=$((second + 2))
+    sleep 1; second=$((SECONDS - start))
   done
   xcrun simctl terminate "$phone" "$id" 2>/dev/null || true
   kill $pid 2>/dev/null || true
