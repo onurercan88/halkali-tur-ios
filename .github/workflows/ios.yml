@@ -1,0 +1,78 @@
+# Builds the Xcode project that Unity exported on Windows. Started by hand or by publish.sh, never by a push or a pull request.
+name: iOS
+run-name: ${{ inputs.mode }} of ${{ inputs.export }}
+on:
+  workflow_dispatch:
+    inputs:
+      export:
+        description: Release that holds the Xcode project
+        required: true
+      mode:
+        description: check = compile only, simulate = drive in the iPhone simulator, testflight = sign and send to App Store Connect
+        type: choice
+        options: [check, simulate, testflight]
+        default: check
+      parts:
+        description: What the game does by itself in the simulator (drive, touch, test)
+        default: drive touch
+      device:
+        description: Which iPhone the simulator is
+        default: iPhone 17
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ inputs.mode }}
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 150
+    env:
+      EXPORT: ${{ inputs.export }}
+      MODE: ${{ inputs.mode }}
+      BUILD_NUMBER: ${{ github.run_number }}
+      BUNDLE_ID: ${{ secrets.BUNDLE_ID }}
+      TEAM_ID: ${{ secrets.TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is everything there to sign with
+        if: inputs.mode == 'testflight'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: bash build.sh ready
+      - name: Get the Xcode project
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPORT_KEY: ${{ secrets.EXPORT_KEY }}
+        run: |
+          gh release download "$EXPORT" --repo "$GITHUB_REPOSITORY" --pattern xcode.enc --output xcode.enc
+          bash build.sh open
+      - name: Compile
+        if: inputs.mode != 'simulate'
+        run: bash build.sh archive
+      - name: Drive in the simulator
+        if: inputs.mode == 'simulate'
+        env:
+          PARTS: ${{ inputs.parts }}
+          DEVICE: ${{ inputs.device }}
+        run: bash build.sh simulate
+      - name: Sign and send to TestFlight
+        if: inputs.mode == 'testflight'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: bash build.sh upload
+      - name: Encrypt the logs
+        if: always()
+        env:
+          EXPORT_KEY: ${{ secrets.EXPORT_KEY }}
+        run: bash build.sh seal
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs
+          path: logs.enc
+          retention-days: 14
