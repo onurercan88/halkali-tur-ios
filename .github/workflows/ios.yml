@@ -13,7 +13,7 @@ on:
         options: [check, simulate, testflight]
         default: check
       parts:
-        description: What the game does by itself in the simulator (drive, touch, test)
+        description: What the game does by itself in the simulator (drive, touch, test, states)
         default: drive touch
       device:
         description: Which iPhone the simulator is
@@ -21,7 +21,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ inputs.mode }}
+  group: ios-${{ inputs.mode }}-${{ inputs.parts }}
 jobs:
   build:
     runs-on: macos-26
